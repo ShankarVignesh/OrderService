@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: Order
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/order}
+    username: ${SPRING_DATASOURCE_USERNAME:orderappuser}
+    password: ${SPRING_DATASOURCE_PASSWORD:OrderPass@$%^}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+
+server:
+  shutdown: graceful
+  servlet:
+    context-path: /
+
+management:
+  endpoints:
+    web:
+      # Changes /actuator/health to /health
+      base-path: /
+      exposure:
+        include:
+          - health
+          - features
+          - prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  otlp:
+    metrics:
+      export:
+        enabled: false
+
+
+
