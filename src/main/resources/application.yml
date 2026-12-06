@@ -2,10 +2,15 @@ spring:
   application:
     name: Order
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/order}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres:5432/${POSTGRES_DB:-order}}
     username: ${SPRING_DATASOURCE_USERNAME:orderappuser}
     password: ${SPRING_DATASOURCE_PASSWORD:OrderPass@$%^}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    driver-class-name: org.postgresql.Driver
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:9080/realms/bookstore
 
 
 server:

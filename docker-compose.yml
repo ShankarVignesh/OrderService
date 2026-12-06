@@ -5,38 +5,50 @@ services:
       dockerfile: Dockerfile
     image: order-service:latest
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysqldb:3306/${MYSQL_DATABASE:-order}
-      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-orderappuser}
-      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-OrderPass@$%^}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-order}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-orderappuser}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-OrderPass@$%^}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
       SERVER_PORT: 8081
+      # 1. Matches the 'iss' claim inside the token issued to Postman
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:9080/realms/bookstore
+      # 2. Fetches public keys from Keycloak over the internal Docker network on port 8080
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:9080/realms/bookstore/protocol/openid-connect/certs
+      MANAGEMENT_ENDPOINTS_WEB_BASE_PATH: "/"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,features,prometheus"
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8081/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     ports:
       - "8081:8081"
     depends_on:
-      mysqldb:
+      postgres:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
 
-  mysqldb:
-    image: mysql:8.4
+  postgres:
+    image: postgres:17
+    command: ["postgres", "-c", "wal_level=logical"]
     environment:
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-order}
-      MYSQL_USER: ${MYSQL_USER:-orderappuser}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-OrderPass@$%^}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-RootPass@$%^}
+      POSTGRES_DB: order
+      POSTGRES_USER: orderappuser
+      POSTGRES_PASSWORD: OrderPass@$$%^
     ports:
-      - "3306:3306"
+      - "5432:5432"
     volumes:
-      - mysql-data:/var/lib/mysql
-      - ./docker/mysql/init/001-create-order-schema.sql:/docker-entrypoint-initdb.d/001-create-order-schema.sql:ro
+      - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"
-        ]
-      interval: 5s
+      test: ["CMD-SHELL", "pg_isready -U orderappuser -d order"]
+      interval: 10s
       timeout: 5s
-      retries: 20
-      start_period: 30s
+      retries: 5
+      start_period: 10s
 
   prometheus:
     image: prom/prometheus:v3.7.3
@@ -60,8 +72,31 @@ services:
       - ./grafana/provisioning/datasources/prometheus.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
     depends_on:
       - prometheus
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1.0
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Allows Keycloak to accept requests from both localhost:9080 (browser) and keycloak:9080 (order-service)
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_PORT: 9080
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "9080:9080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/bookstore-realm.json:/opt/keycloak/data/import/bookstore-realm.json
+    healthcheck:
+      test: ["CMD-SHELL", "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep 'HTTP/1.0 200'; } 0<>/dev/tcp/localhost/9000"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+
 
 volumes:
-  mysql-data:
+  postgres-data:
   prometheus-data:
   grafana-data:
+  keycloak-data:

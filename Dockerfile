@@ -6,6 +6,7 @@ RUN java -Djarmode=tools -jar application.jar extract --layers --destination out
 
 FROM amazoncorretto:25.0.5-alpine3.23
 WORKDIR /app
+RUN apk add --no-cache curl
 COPY --from=builder /work/out/dependencies/ ./
 COPY --from=builder /work/out/snapshot-dependencies/ ./
 COPY --from=builder /work/out/spring-boot-loader/ ./
