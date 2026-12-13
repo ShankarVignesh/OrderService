@@ -4,7 +4,7 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres:5432/${POSTGRES_DB:-order}}
     username: ${SPRING_DATASOURCE_USERNAME:orderappuser}
-    password: ${SPRING_DATASOURCE_PASSWORD:OrderPass@$%^}
+    password: ${SPRING_DATASOURCE_PASSWORD:OrderPass@%^}
     driver-class-name: org.postgresql.Driver
   security:
     oauth2:

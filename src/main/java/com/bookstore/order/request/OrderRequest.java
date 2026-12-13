@@ -37,7 +37,7 @@ public record OrderRequest(
     BigDecimal expectedTotalAmount,
 
     @NotBlank(message = "Payment method or intent ID is required")
-    String paymentIntentId,
+    String paymentMethod,
 
     String couponCode
 ) {
